@@ -1,31 +1,39 @@
 # Edge of stability
 
-How sharp does the loss get during training? I tested this with two-hidden-layer networks on the first 5,000 CIFAR-10 training images, using full-batch updates and squared loss. I measured sharpness as the largest Hessian eigenvalue, using Hessian-vector products instead of forming the Hessian.
+Reproducing some of the experiments in [Cohen et al. (2021)](https://arxiv.org/abs/2103.00065). A fully connected network (3072 → 200 → 200 → 10) trained on the first 5,000 CIFAR-10 images with MSE loss.
 
-### Gradient descent with momentum
+## Calculating sharpness
 
-![Training loss and sharpness over 8,000 updates for four momentum settings](results/fig7_Polyak.png)
+Sharpness is the largest eigenvalue of the Hessian of the training loss,
 
-*Left: training loss. Right: sharpness, with predicted stability thresholds shown as dashed lines. All four runs use tanh and a learning rate of 0.01.*
+$$H_{ij}(\theta)=\frac{\partial^2 L(\theta)}{\partial\theta_i\partial\theta_j}.$$
 
-Sharpness rose toward the threshold in all four runs. At step 8,000, it was about 211, 249, 308, and 381 for momentum coefficients 0, 0.2, 0.5, and 0.9, against predicted thresholds of 200, 240, 300, and 380. The higher-momentum runs also reached lower training loss in this comparison.
+The parameter vector θ includes all weights and biases, so H is an n × n matrix, where n is the number of parameters. Constructing and storing H is expensive. Instead, I implemented a function that calculates the product of H with a vector and used SciPy's `eigsh` to estimate the largest eigenvalue without explicitly constructing the Hessian.
 
-### Changing the activation and learning rate
+## Gradient descent with Polyak momentum
 
-![Sharpness trajectories for ELU, ReLU, and tanh networks across learning rates](results/fig71_top_row.png)
+![Training loss and sharpness over 8,000 updates](results/fig7_Polyak.png)
 
-*Full-batch gradient descent without momentum. Each dashed line is the stability threshold, 2 divided by the learning rate, for the curve of the same color.*
+Gradient descent with learning rate η = 0.01 and Polyak momentum μ = 0, 0.2, 0.5 and 0.9. The dashed lines mark the maximum stable sharpness (MSS),
 
-The same pattern appeared across ELU, ReLU, and tanh: smaller learning rates generally let sharpness climb higher before leveling off. The curves did not sit exactly on the dashed lines. At the setting with a threshold of 100, for example, the median of the last ten measurements was 105.2 for ELU and 104.9 for tanh. The three panels use different training horizons.
+$$S_{\mathrm{crit}}=\frac{2(1+\mu)}{\eta}.$$
 
-### Run
+The sharpness in all cases rises and plateaus around the MSS. At step 8,000, the measured values are about 211, 249, 308 and 381, compared with theoretical thresholds of 200, 240, 300 and 380 respectively.
 
-```sh
+## ELU, ReLU and tanh
+
+![Sharpness at different learning rates](results/fig71_top_row.png)
+
+Vanilla full-batch GD with different learning rates and activation functions. The dashed lines mark the MSS, 2/η. With a smaller learning rate, the sharpness rises to a higher value. The curves oscillate or level off near the corresponding thresholds; the panels use different training horizons.
+
+## Code
+
+~~~sh
 pip install -r requirements.txt
 python run_Polyak.py --figure 7
 python run_Polyak.py --figure 7.1
-```
+~~~
 
-The first run downloads [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) unless a local cache exists. Full runs are slow; add `--steps 2` for a shorter check. The notebook includes the experiments and saved plots.
+The first run downloads [CIFAR-10](https://www.cs.toronto.edu/~kriz/cifar.html) unless the local cache exists. [edge_of_stability.ipynb](edge_of_stability.ipynb) contains the experiments and saved plots. The runs use NumPy initialization and fixed training horizons rather than the paper's stopping rule.
 
-Started as PHY359 coursework at U of T, following [Cohen et al. (2021)](https://arxiv.org/abs/2103.00065). These are my runs, with NumPy initialization and fixed training horizons rather than the paper's stopping rule.
+PHY359, University of Toronto.
