@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.idea/
+.pytest_cache/
+data/
+trained.npz
+results/*.npz
